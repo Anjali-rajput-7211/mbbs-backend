@@ -24,6 +24,7 @@
     "nodemailer": "^10.0.15",
     "nodemon": "^3.1.14",
     "razorpay": "^2.9.8",
-    "server": "^1.0.42"
+    "server": "^1.0.42",
+    "sib-api-v3-sdk": "^8.5.0"
   }
 }

@@ -1,9 +1,81 @@
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 const nodemailer = require("nodemailer");
+const SibApiV3Sdk = require("sib-api-v3-sdk");
 
 // ==========================================
-// EMAIL TRANSPORT SETUP (DYNAMIC & ROBUST)
+// HELPER: PARSE SENDER & RECIPIENT ADDRESSES
+// ==========================================
+const parseSender = (fromValue) => {
+  const defaultEmail = (
+    process.env.BREVO_SENDER_EMAIL ||
+    process.env.EMAIL_USER ||
+    "admissions@medcounsel.org"
+  ).trim();
+  const defaultName = process.env.BREVO_SENDER_NAME || "MBBS Admissions Directorate";
+
+  if (!fromValue) {
+    return { name: defaultName, email: defaultEmail };
+  }
+
+  // Match `"Display Name" <email@domain.com>`
+  const match = String(fromValue).match(/^\s*"?([^"<]+)"?\s*<([^>]+)>\s*$/);
+  if (match) {
+    return {
+      name: match[1].trim() || defaultName,
+      email: process.env.BREVO_SENDER_EMAIL ? defaultEmail : match[2].trim(),
+    };
+  }
+
+  return {
+    name: defaultName,
+    email: process.env.BREVO_SENDER_EMAIL ? defaultEmail : String(fromValue).trim(),
+  };
+};
+
+// ==========================================
+// BREVO (SENDINBLUE) TRANSACTIONAL EMAIL API
+// ==========================================
+const sendViaBrevo = async (options) => {
+  const apiKeyValue = (process.env.BREVO_API_KEY || "").trim();
+  if (!apiKeyValue || apiKeyValue === "YOUR_API_V3_KEY") {
+    throw new Error("BREVO_API_KEY is not configured");
+  }
+
+  // 1. Instantiate Brevo API client
+  const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  const apiKey = defaultClient.authentications["api-key"];
+  apiKey.apiKey = apiKeyValue;
+
+  const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
+  const sendSmtpEmail = new SibApiV3Sdk.SendSmtpEmail();
+
+  // 2. Configure sender, recipient, subject, and content
+  sendSmtpEmail.sender = parseSender(options.from);
+
+  const toList = Array.isArray(options.to)
+    ? options.to
+    : String(options.to || "")
+        .split(",")
+        .map((e) => e.trim())
+        .filter(Boolean);
+
+  sendSmtpEmail.to = toList.map((email) => ({ email }));
+  sendSmtpEmail.subject = options.subject || "MBBS Admissions Notification";
+  if (options.html) sendSmtpEmail.htmlContent = options.html;
+  if (options.text) sendSmtpEmail.textContent = options.text;
+
+  // 3. Send transactional email via Brevo
+  const data = await apiInstance.sendTransacEmail(sendSmtpEmail);
+  return {
+    messageId: data?.messageId || `<brevo-${Date.now()}@medcounsel.org>`,
+    provider: "brevo",
+    response: "250 OK: Sent via Brevo Transactional Email API",
+  };
+};
+
+// ==========================================
+// EMAIL TRANSPORT SETUP (BREVO + SMTP FALLBACK)
 // Evaluates latest process.env on every dispatch
 // ==========================================
 const createTransporter = () => {
@@ -28,7 +100,20 @@ const createTransporter = () => {
 
 const mailer = {
   sendMail: async (options) => {
-    // 1. If SMTP credentials exist, attempt live transmission
+    // 1. Try Brevo API first if BREVO_API_KEY is configured
+    const brevoKey = (process.env.BREVO_API_KEY || "").trim();
+    if (brevoKey && brevoKey !== "YOUR_API_V3_KEY") {
+      try {
+        const brevoResult = await sendViaBrevo(options);
+        console.log(`[EMAIL SERVICE - BREVO] Sent to ${options.to} (messageId: ${brevoResult.messageId})`);
+        return brevoResult;
+      } catch (brevoErr) {
+        const errDetail = brevoErr?.response?.text || brevoErr?.message || "Brevo API error";
+        console.warn(`[EMAIL SERVICE - BREVO ERROR] ${errDetail}`);
+      }
+    }
+
+    // 2. Fall back to SMTP credentials if configured
     if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
       try {
         const transporter = createTransporter();
@@ -42,18 +127,18 @@ const mailer = {
         return {
           messageId: `<simulated-${Date.now()}-${Math.random().toString(36).substring(2, 9)}@medcounsel.local>`,
           simulated: true,
-          warning: "Delivered via Local Dev Transport (Gmail SMTP credentials rejected or offline: " + err.message + ")",
+          warning: "Delivered via Local Dev Transport (Brevo/SMTP not configured or rejected: " + err.message + ")",
           response: "250 2.0.0 OK: Delivered via local simulated transport",
         };
       }
     }
 
-    // 2. If no credentials configured at all, dispatch via simulated transport
-    console.warn(`[EMAIL SERVICE] No EMAIL_USER/EMAIL_PASS configured. Dispatched via simulated transport to: ${options.to}`);
+    // 3. If no credentials configured at all, dispatch via simulated transport
+    console.warn(`[EMAIL SERVICE] No BREVO_API_KEY or SMTP credentials configured. Dispatched via simulated transport to: ${options.to}`);
     return {
       messageId: `<simulated-${Date.now()}-${Math.random().toString(36).substring(2, 9)}@medcounsel.local>`,
       simulated: true,
-      warning: "Delivered via Local Dev Transport (No SMTP credentials configured)",
+      warning: "Delivered via Local Dev Transport (No email credentials configured)",
       response: "250 2.0.0 OK: Delivered via local simulated transport",
     };
   },
