@@ -10,6 +10,7 @@ const {
   Course,
   Specialization,
   EmailTemplate,
+  PremiumPlan,
 } = require("../models");
 
 // ==========================================
@@ -798,6 +799,141 @@ const seedDefaultUniversities = async () => {
   }
 };
 
+// 10. Seed standard medical entrance exams
+const seedDefaultEntranceExams = async () => {
+  try {
+    const { EntranceExam } = require("../models");
+    const count = await EntranceExam.countDocuments();
+    if (count === 0) {
+      const defaultExams = [
+        {
+          name: "NEET UG",
+          code: "NEET_UG",
+          admissionLevel: "UG",
+          conductingBody: "NTA",
+          maxScore: 720,
+          description: "National Eligibility cum Entrance Test for Undergraduate Medical (MBBS, BDS, AYUSH).",
+        },
+        {
+          name: "NEET PG",
+          code: "NEET_PG",
+          admissionLevel: "PG",
+          conductingBody: "NBEMS",
+          maxScore: 800,
+          description: "National Eligibility cum Entrance Test for Postgraduate Medical (MD/MS/PG Diploma).",
+        },
+        {
+          name: "INI-CET",
+          code: "INI_CET",
+          admissionLevel: "PG",
+          conductingBody: "AIIMS New Delhi",
+          maxScore: 200,
+          description: "Institute of National Importance Combined Entrance Test for AIIMS, JIPMER, PGIMER, NIMHANS.",
+        },
+        {
+          name: "NEET MDS",
+          code: "NEET_MDS",
+          admissionLevel: "PG",
+          conductingBody: "NBEMS",
+          maxScore: 960,
+          description: "National Eligibility cum Entrance Test for Master of Dental Surgery.",
+        },
+        {
+          name: "AIIMS Paramedical & B.Sc Nursing",
+          code: "AIIMS_NURSING",
+          admissionLevel: "UG",
+          conductingBody: "AIIMS New Delhi",
+          maxScore: 100,
+          description: "Undergraduate Nursing and Paramedical Admissions.",
+        },
+      ];
+      await EntranceExam.insertMany(defaultExams);
+      console.log("Seeded standard entrance exams catalog.");
+    }
+  } catch (err) {
+    console.log("Error seeding entrance exams:", err.message);
+  }
+};
+
+// ==========================================
+// 11. SEED DEFAULT PREMIUM SUBSCRIPTION PLANS
+// ==========================================
+const seedDefaultPremiumPlans = async () => {
+  try {
+    const count = await PremiumPlan.countDocuments();
+    if (count === 0) {
+      const defaultPlans = [
+        {
+          name: "Basic Plan",
+          code: "basic",
+          description: "Essential counselling access with recommended colleges list and standard admission info.",
+          price: 999,
+          currency: "INR",
+          durationDays: 30,
+          tierLevel: 1,
+          features: [
+            "Basic counselling results access",
+            "Personalized recommended medical colleges list",
+            "Basic admission cut-off score analysis",
+            "Standard email admissions advisory",
+          ],
+          badge: "Essential",
+          isRecommended: false,
+          status: "active",
+          sortOrder: 1,
+        },
+        {
+          name: "Premium Plan",
+          code: "premium",
+          description: "Complete counselling results, in-depth college comparison, quota matrix, and priority remarks.",
+          price: 2999,
+          currency: "INR",
+          durationDays: 90,
+          tierLevel: 2,
+          features: [
+            "Detailed counselling results dossier",
+            "Expert & AI recommended medical colleges",
+            "Multi-college fee, cutoff & quota comparison",
+            "Complete course, degree & seat matrix breakdown",
+            "Personalized admissions officer remarks & guidance",
+            "Priority advisory response time (within 12 hrs)",
+          ],
+          badge: "Most Popular",
+          isRecommended: true,
+          status: "active",
+          sortOrder: 2,
+        },
+        {
+          name: "Premium Plus Plan",
+          code: "premium_plus",
+          description: "All-inclusive dedicated VIP counselling suite with 1-on-1 advisor calls and mock choice filling.",
+          price: 4999,
+          currency: "INR",
+          durationDays: 180,
+          tierLevel: 3,
+          features: [
+            "All Premium Plan features included",
+            "Dedicated 1-on-1 senior admissions officer assigned",
+            "Live video choice-filling walkthrough & simulation",
+            "Round-by-round seat allotment strategy & escalation",
+            "Comprehensive document verification checklist audit",
+            "Direct WhatsApp & phone advisory support",
+          ],
+          badge: "Best Value",
+          isRecommended: false,
+          status: "active",
+          sortOrder: 3,
+        },
+      ];
+
+      await PremiumPlan.insertMany(defaultPlans);
+      console.log("Seeded default premium subscription plans.");
+    }
+  } catch (err) {
+    console.log("Error seeding premium plans:", err.message);
+  }
+};
+
 // Master seeder function
 const initDatabase = async () => {
   try {
@@ -810,6 +946,8 @@ const initDatabase = async () => {
     await seedDefaultSpecializations();
     await seedCounsellingDefaults();
     await seedDefaultEmailTemplates();
+    await seedDefaultEntranceExams();
+    await seedDefaultPremiumPlans();
     console.log("All default data checked & initialized successfully!");
   } catch (err) {
     console.log("Database initialization error:", err.message);
@@ -826,5 +964,7 @@ module.exports = {
   seedDefaultCourses,
   seedDefaultSpecializations,
   seedCounsellingDefaults,
+  seedDefaultEntranceExams,
+  seedDefaultPremiumPlans,
 };
 

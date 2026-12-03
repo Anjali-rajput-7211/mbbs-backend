@@ -60,6 +60,26 @@ router.delete(
   superAdminController.deleteAdmin
 );
 
+// Admin Permissions Direct Update (SuperAdmin Only)
+router.put(
+  "/api/superadmin/admins/:id/permissions",
+  verifyToken,
+  requireRoles("superAdmin"),
+  superAdminController.updateAdminPermissions
+);
+router.post(
+  "/api/superadmin/admins/:id/permissions",
+  verifyToken,
+  requireRoles("superAdmin"),
+  superAdminController.updateAdminPermissions
+);
+router.put(
+  "/updateAdminPermissions/:id",
+  verifyToken,
+  requireRoles("superAdmin"),
+  superAdminController.updateAdminPermissions
+);
+
 // Admin CRUD Direct Aliases
 router.get("/getAllAdmins", verifyToken, requireRoles("superAdmin"), superAdminController.getAdmins);
 router.get("/getAdminById/:id", verifyToken, requireRoles("superAdmin"), superAdminController.getAdminById);
@@ -84,7 +104,7 @@ router.get(
 );
 
 
-// Users management & Role assignment
+// Users management & Role assignment (SuperAdmin Only)
 router.get(
   "/api/superadmin/users",
   verifyToken,

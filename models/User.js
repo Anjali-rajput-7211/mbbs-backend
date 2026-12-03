@@ -57,6 +57,27 @@ const userSchema = new mongoose.Schema(
       enum: ["active", "inactive", "suspended"],
       default: "active",
     },
+    qualification: {
+      type: String,
+      default: "MBBS / Senior Admissions Officer",
+    },
+    specialization: {
+      type: String,
+      default: "Medical & NEET Admissions",
+    },
+    experience: {
+      type: String,
+      default: "5+ Years",
+    },
+    availability: {
+      type: String,
+      enum: ["available", "busy", "away", "offline"],
+      default: "available",
+    },
+    avatar: {
+      type: String,
+      default: "",
+    },
     permissions: [
       {
         type: String,

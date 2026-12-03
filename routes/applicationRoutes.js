@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const applicationController = require("../controllers/applicationController");
-const { verifyToken, requirePermission } = require("../middlewares/authMiddleware");
+const { verifyToken, requirePermission, requireRoles } = require("../middlewares/authMiddleware");
 
 // ==========================================
 // APPLICATION MANAGEMENT ROUTES
@@ -9,17 +9,17 @@ const { verifyToken, requirePermission } = require("../middlewares/authMiddlewar
 // Super Admin bypasses restrictions automatically
 // ==========================================
 
-// 1. Get all applications (Admin / Super Admin with view_applications permission)
+// 1. Get all applications (Admin / Super Admin)
 router.get(
   "/getAllApplications",
   verifyToken,
-  requirePermission("view_applications"),
+  requireRoles("admin", "superAdmin"),
   applicationController.getAllApplications
 );
 router.get(
   "/api/applications",
   verifyToken,
-  requirePermission("view_applications"),
+  requireRoles("admin", "superAdmin"),
   applicationController.getAllApplications
 );
 
@@ -30,11 +30,15 @@ router.get(
   applicationController.getMyApplications
 );
 
-// 3. Get single application by ID (requires view_applications)
+// 3. Get single application by ID (Student owner or Admin with view_applications)
 router.get(
   "/getApplicationById/:id",
   verifyToken,
-  requirePermission("view_applications"),
+  applicationController.getApplicationById
+);
+router.get(
+  "/api/applications/:id",
+  verifyToken,
   applicationController.getApplicationById
 );
 

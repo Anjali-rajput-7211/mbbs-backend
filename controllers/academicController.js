@@ -344,7 +344,7 @@ exports.restoreStream = async (req, res) => {
     const restoredStream = await Stream.findByIdAndUpdate(
       id,
       { isDeleted: false, deletedAt: null },
-      { new: true }
+      { returnDocument: "after", new: true }
     );
 
     if (!restoredStream) {
@@ -754,7 +754,7 @@ exports.restoreDegree = async (req, res) => {
     const restoredDegree = await Degree.findByIdAndUpdate(
       id,
       { isDeleted: false, deletedAt: null },
-      { new: true }
+      { returnDocument: "after", new: true }
     );
 
     if (!restoredDegree) {
@@ -1305,7 +1305,7 @@ exports.restoreCourse = async (req, res) => {
     const restoredCourse = await Course.findByIdAndUpdate(
       id,
       { isDeleted: false, deletedAt: null },
-      { new: true }
+      { returnDocument: "after", new: true }
     );
 
     if (!restoredCourse) {
@@ -1799,7 +1799,7 @@ exports.restoreSpecialization = async (req, res) => {
     const restoredSpecialization = await Specialization.findByIdAndUpdate(
       id,
       { isDeleted: false, deletedAt: null },
-      { new: true }
+      { returnDocument: "after", new: true }
     );
 
     if (!restoredSpecialization) {

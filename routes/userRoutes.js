@@ -78,6 +78,13 @@ router.put(
 
 // 8. Logged-in Student's Own Profile (Real DB Data)
 router.get("/getMyProfile", verifyToken, userController.getMyProfile);
+router.put("/updateMyProfile", verifyToken, userController.updateMyProfile);
+router.put("/changeMyPassword", verifyToken, userController.changeMyPassword);
+
+// Aliases for standard API naming
+router.get("/api/user/profile", verifyToken, userController.getMyProfile);
+router.put("/api/user/profile", verifyToken, userController.updateMyProfile);
+router.put("/api/user/change-password", verifyToken, userController.changeMyPassword);
 
 module.exports = router;
 

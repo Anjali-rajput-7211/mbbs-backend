@@ -3,17 +3,8 @@ const router = express.Router();
 const collegeController = require("../controllers/collegeController");
 const { verifyToken, requirePermission } = require("../middlewares/authMiddleware");
 
-// Helper middleware: Checks view permission if user is an admin
+// Helper middleware: Checks view permission (Public catalog data is viewable by students & visitors)
 const checkViewPermission = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    return verifyToken(req, res, () => {
-      if (req.userRole === "admin") {
-        return requirePermission("view_colleges")(req, res, next);
-      }
-      return next();
-    });
-  }
   return next();
 };
 

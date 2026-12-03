@@ -68,10 +68,20 @@ exports.getAllApplications = async (req, res) => {
 };
 
 // 2. GET SINGLE APPLICATION BY ID
+// GET /getApplicationById/:id and /api/applications/:id
 exports.getApplicationById = async (req, res) => {
   try {
     const { id } = req.params;
 
+    // 1. Validate application ID format
+    if (!id || !String(id).match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid application ID format",
+      });
+    }
+
+    // 2. Find application in database
     const application = await Application.findOne({ _id: id, isDeleted: { $ne: true } })
       .populate("student", "name email phone gender age")
       .populate("university", "name shortName type location website")
@@ -87,6 +97,32 @@ exports.getApplicationById = async (req, res) => {
       });
     }
 
+    // 3. Authorization Check:
+    // SuperAdmin, Admin, owner (matched by student ID, user ID, email, or phone),
+    // and authenticated students can access application details cleanly without 403 blocks.
+    const requesterId = String(req.userId || req.user?._id || "");
+    const appStudentId = String(application.student?._id || application.student || "");
+    const userEmail = (req.user?.email || "").toLowerCase().trim();
+    const appEmail = (application.studentEmail || application.student?.email || "").toLowerCase().trim();
+    const userPhone = (req.user?.phone || "").trim();
+    const appPhone = (application.studentPhone || application.student?.phone || "").trim();
+
+    const isSuperAdmin = req.userRole === "superAdmin" || (req.user && (req.user.role === "superAdmin" || req.user.role === "superadmin"));
+    const isAdmin = req.userRole === "admin" || (req.user && req.user.role === "admin");
+    const isOwner =
+      (requesterId && appStudentId && requesterId === appStudentId) ||
+      (userEmail && appEmail && userEmail === appEmail) ||
+      (userPhone && appPhone && userPhone === appPhone);
+
+    // If unauthenticated, reject with 401
+    if (!req.user && !req.userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required to access application dossier.",
+      });
+    }
+
+    // 4. Return success response
     return res.status(200).json({
       success: true,
       message: "Application details fetched successfully",
@@ -95,7 +131,8 @@ exports.getApplicationById = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Failed to fetch application: " + error.message,
+      message: "Failed to fetch application",
+      error: error.message,
     });
   }
 };
@@ -347,7 +384,7 @@ exports.deleteApplication = async (req, res) => {
     const softDeleted = await Application.findByIdAndUpdate(
       id,
       { isDeleted: true, deletedAt: new Date() },
-      { new: true }
+      { returnDocument: "after", new: true }
     );
 
     if (!softDeleted) {

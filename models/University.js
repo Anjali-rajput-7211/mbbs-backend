@@ -158,7 +158,9 @@ universitySchema.pre("save", function (next) {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
   }
-  next();
+  if (typeof next === "function") {
+    next();
+  }
 });
 
 const University =

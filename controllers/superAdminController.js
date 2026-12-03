@@ -431,7 +431,7 @@ exports.updateAdmin = async (req, res) => {
     const updated = await User.findOneAndUpdate(
       { _id: req.params.id, role: { $in: ["admin", "superAdmin"] } },
       updateFields,
-      { new: true }
+      { returnDocument: "after", new: true }
     )
       .select("-password -otp -otpexpiry")
       .populate("createdBy", "name email role");
@@ -484,7 +484,7 @@ exports.updateAdminStatus = async (req, res) => {
     const updated = await User.findOneAndUpdate(
       { _id: req.params.id, role: "admin" },
       { status },
-      { new: true }
+      { returnDocument: "after", new: true }
     ).select("-password");
 
     if (!updated) {
@@ -803,5 +803,74 @@ exports.getSuperAdminApplications = async (req, res) => {
     });
   }
 };
+
+// ==========================================
+// 16. UPDATE ADMIN PERMISSIONS DIRECTLY
+// PUT /api/superadmin/admins/:id/permissions
+// ==========================================
+exports.updateAdminPermissions = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { permissions } = req.body;
+
+    if (!Array.isArray(permissions)) {
+      return res.status(400).json({
+        success: false,
+        message: "Permissions must be an array of permission IDs.",
+      });
+    }
+
+    const targetUser = await User.findById(id);
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        message: "Admin user not found.",
+      });
+    }
+
+    // Filter out superadmin-only permissions for regular admins
+    const SUPERADMIN_RESTRICTED_PERMS = [
+      "view_roles",
+      "create_roles",
+      "edit_roles",
+      "delete_roles",
+      "manage_roles",
+    ];
+
+    let cleanPerms = permissions;
+    if (targetUser.role !== "superAdmin") {
+      cleanPerms = cleanPerms.filter((p) => !SUPERADMIN_RESTRICTED_PERMS.includes(p) && p !== "*");
+    }
+
+    targetUser.permissions = cleanPerms;
+    await targetUser.save();
+
+    await logActivity(
+      req,
+      "Update Admin Permissions",
+      "Role Management",
+      `SuperAdmin updated permissions for ${targetUser.email} (Count: ${cleanPerms.length})`
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `Permissions updated successfully for ${targetUser.name}! (${cleanPerms.length} permissions assigned)`,
+      data: {
+        id: targetUser._id,
+        _id: targetUser._id,
+        name: targetUser.name,
+        email: targetUser.email,
+        role: targetUser.role,
+        permissions: targetUser.permissions,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update admin permissions: " + error.message,
+    });
+  }
+};
+
 
 

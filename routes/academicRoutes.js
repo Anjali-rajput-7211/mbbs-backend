@@ -3,58 +3,11 @@ const router = express.Router();
 const academicController = require("../controllers/academicController");
 const { verifyToken, requirePermission } = require("../middlewares/authMiddleware");
 
-// Helper middleware: Checks specific view permission if the user is staff/admin
-const checkStreamView = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    return verifyToken(req, res, () => {
-      if (req.userRole === "admin") {
-        return requirePermission("view_streams")(req, res, next);
-      }
-      return next();
-    });
-  }
-  return next();
-};
-
-const checkDegreeView = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    return verifyToken(req, res, () => {
-      if (req.userRole === "admin") {
-        return requirePermission("view_degrees")(req, res, next);
-      }
-      return next();
-    });
-  }
-  return next();
-};
-
-const checkSpecView = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    return verifyToken(req, res, () => {
-      if (req.userRole === "admin") {
-        return requirePermission("view_specializations")(req, res, next);
-      }
-      return next();
-    });
-  }
-  return next();
-};
-
-const checkCourseView = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    return verifyToken(req, res, () => {
-      if (req.userRole === "admin") {
-        return requirePermission("view_courses")(req, res, next);
-      }
-      return next();
-    });
-  }
-  return next();
-};
+// Helper middlewares: Public catalog discovery (Streams, Degrees, Courses, Specializations)
+const checkStreamView = (req, res, next) => next();
+const checkDegreeView = (req, res, next) => next();
+const checkSpecView = (req, res, next) => next();
+const checkCourseView = (req, res, next) => next();
 
 // ==========================================
 // 1. STREAM ROUTES

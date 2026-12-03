@@ -4,7 +4,17 @@
 // Beginner Friendly, Clean & Modular
 // ==========================================
 
-require("dotenv").config();
+// Handle uncaught exceptions and rejections gracefully to prevent crashes
+process.on("uncaughtException", (err) => {
+  console.error("Critical: Uncaught Exception:", err);
+});
+process.on("unhandledRejection", (reason, promise) => {
+  console.error("Critical: Unhandled Rejection at:", promise, "reason:", reason);
+});
+
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
+require("dotenv").config(); // Root fallback
 const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/db");
@@ -16,7 +26,12 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // 2. Configure Middlewares
-app.use(cors());
+app.use(
+  cors({
+    origin: true,
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 // 3. Mount All MVC Routes
@@ -37,9 +52,21 @@ connectDB()
     // Seed default data if database is empty
     await initDatabase();
 
-    // Start Express server
+    // Start automated follow-up overdue detection & reminders job (every 2 minutes)
+    try {
+      const { processAutomatedReminders } = require("./controllers/followUpController");
+      processAutomatedReminders().catch(() => {});
+      setInterval(() => {
+        processAutomatedReminders().catch(() => {});
+      }, 2 * 60 * 1000);
+      console.log("Automated follow-up overdue detection & reminder scheduler started.");
+    } catch (schedErr) {
+      console.error("Scheduler init error:", schedErr.message);
+    }
+
+    // Start Express server on dual-stack localhost (IPv4 & IPv6)
     app.listen(PORT, () => {
-      console.log(`Server is running smoothly on http://localhost:${PORT}`);
+      console.log(`Server is running smoothly on http://localhost:${PORT} and http://127.0.0.1:${PORT}`);
     });
   })
   .catch((err) => {

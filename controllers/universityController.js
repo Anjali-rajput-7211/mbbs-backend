@@ -3,7 +3,7 @@ const { University, College, Application } = require("../models");
 // ==========================================
 // 1. GET ALL UNIVERSITIES
 // GET /getAllUniversities
-// Supports ?trashed=true / ?includeDeleted=true / ?search=... / ?type=...
+// Supports ?trashed=true / ?includeDeleted=true / ?search=... / ?type=... / ?withColleges=true
 // ==========================================
 exports.getAllUniversities = async (req, res) => {
   try {
@@ -16,10 +16,15 @@ exports.getAllUniversities = async (req, res) => {
       query = {};
     }
 
-    // 2. Optional text search by name or shortName
+    // 2. Optional text search by name or shortName or location
     if (req.query.search && req.query.search.trim()) {
       const searchRegex = new RegExp(req.query.search.trim(), "i");
-      query.$or = [{ name: searchRegex }, { shortName: searchRegex }, { "location.city": searchRegex }, { "location.state": searchRegex }];
+      query.$or = [
+        { name: searchRegex },
+        { shortName: searchRegex },
+        { "location.city": searchRegex },
+        { "location.state": searchRegex },
+      ];
     }
 
     // 3. Optional type filter (central, state, private, deemed, international, other)
@@ -30,12 +35,37 @@ exports.getAllUniversities = async (req, res) => {
     // 4. Fetch universities, newest first
     const universities = await University.find(query).sort({ createdAt: -1 });
 
-    // 5. Return standard JSON response
+    // 5. Gather affiliated colleges for each university if requested or for count
+    const universityIds = universities.map((u) => u._id);
+    const affiliatedColleges = await College.find({
+      university: { $in: universityIds },
+      isDeleted: { $ne: true },
+    }).sort({ name: 1 });
+
+    // Map colleges by university ID
+    const collegesByUni = {};
+    affiliatedColleges.forEach((col) => {
+      const uId = col.university ? col.university.toString() : "standalone";
+      if (!collegesByUni[uId]) collegesByUni[uId] = [];
+      collegesByUni[uId].push(col);
+    });
+
+    const formattedUniversities = universities.map((uni) => {
+      const uObj = uni.toObject();
+      const uniColleges = collegesByUni[uni._id.toString()] || [];
+      return {
+        ...uObj,
+        collegesCount: uniColleges.length,
+        colleges: uniColleges, // Nested affiliated colleges
+      };
+    });
+
+    // 6. Return standard JSON response
     return res.status(200).json({
       success: true,
       message: "Universities fetched successfully",
-      count: universities.length,
-      data: universities,
+      count: formattedUniversities.length,
+      data: formattedUniversities,
     });
   } catch (error) {
     console.error("Get all universities error:", error.message);
@@ -63,10 +93,22 @@ exports.getUniversityById = async (req, res) => {
       });
     }
 
+    // Fetch affiliated colleges for this university
+    const affiliatedColleges = await College.find({
+      university: id,
+      isDeleted: { $ne: true },
+    }).sort({ name: 1 });
+
+    const responseData = {
+      ...university.toObject(),
+      affiliatedColleges: affiliatedColleges,
+      collegesCount: affiliatedColleges.length,
+    };
+
     return res.status(200).json({
       success: true,
       message: "University retrieved successfully",
-      data: university,
+      data: responseData,
     });
   } catch (error) {
     console.error("Get university by ID error:", error.message);

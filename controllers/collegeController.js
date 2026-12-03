@@ -597,7 +597,7 @@ exports.restoreCollege = async (req, res) => {
     const restoredCollege = await College.findByIdAndUpdate(
       id,
       { isDeleted: false, deletedAt: null },
-      { new: true }
+      { returnDocument: "after", new: true }
     ).populate("university");
 
     if (!restoredCollege) {

@@ -557,7 +557,7 @@ exports.deleteStudent = async (req, res) => {
     const softDeletedStudent = await User.findByIdAndUpdate(
       id,
       { isDeleted: true, deletedAt: new Date() },
-      { new: true }
+      { returnDocument: "after", new: true }
     ).select("-password -otp -otpexpiry");
 
     if (!softDeletedStudent) {
@@ -625,7 +625,7 @@ exports.restoreStudent = async (req, res) => {
     const restoredStudent = await User.findByIdAndUpdate(
       id,
       { isDeleted: false, deletedAt: null },
-      { new: true }
+      { returnDocument: "after", new: true }
     ).select("-password -otp -otpexpiry");
 
     if (!restoredStudent) {
@@ -697,6 +697,144 @@ exports.getMyProfile = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch student profile",
+      error: error.message,
+    });
+  }
+};
+
+// ==========================================
+// 9. UPDATE LOGGED-IN CANDIDATE'S OWN PROFILE
+// PUT /updateMyProfile
+// Allows editing personal info only (name, phone, gender, dob, city, state, country)
+// Strictly forbids editing role, permissions, status, or isVerified
+// ==========================================
+exports.updateMyProfile = async (req, res) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required",
+      });
+    }
+
+    const { name, phone, gender, dob, city, state, country } = req.body;
+
+    // 1. Prepare allowed user update fields
+    const userUpdate = {};
+    if (name && name.trim()) userUpdate.name = name.trim();
+    if (phone !== undefined) userUpdate.phone = String(phone).trim();
+    if (gender && ["male", "female", "other"].includes(gender.toLowerCase())) {
+      userUpdate.gender = gender.toLowerCase();
+    }
+
+    // 2. Update User model
+    const updatedUser = await User.findByIdAndUpdate(userId, userUpdate, {
+      new: true,
+    }).select("-password -otp -otpexpiry");
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        success: false,
+        message: "Candidate account not found",
+      });
+    }
+
+    // 3. Update associated StudentProfile (city, state, country, dob, gender)
+    let profile = await StudentProfile.findOne({ user: userId });
+    if (!profile) {
+      profile = new StudentProfile({
+        user: userId,
+        gender: updatedUser.gender || "male",
+      });
+    }
+
+    if (dob !== undefined) profile.dob = dob ? new Date(dob) : null;
+    if (gender) profile.gender = updatedUser.gender;
+    if (city !== undefined) profile.city = String(city).trim();
+    if (state !== undefined) profile.state = String(state).trim();
+    if (country !== undefined) profile.country = String(country).trim();
+
+    await profile.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully",
+      data: {
+        ...updatedUser.toObject(),
+        profile,
+      },
+    });
+  } catch (error) {
+    console.error("Update my profile error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update profile",
+      error: error.message,
+    });
+  }
+};
+
+// ==========================================
+// 10. CHANGE LOGGED-IN CANDIDATE'S PASSWORD
+// PUT /changeMyPassword
+// Requires current password verification and a minimum 6-character new password
+// ==========================================
+exports.changeMyPassword = async (req, res) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required",
+      });
+    }
+
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password and new password are required",
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 6 characters long",
+      });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User account not found",
+      });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password does not match",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    user.password = hashedPassword;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Password changed successfully",
+    });
+  } catch (error) {
+    console.error("Change password error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to change password",
       error: error.message,
     });
   }

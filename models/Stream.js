@@ -100,7 +100,7 @@ streamSchema.index({
 });
 
 // Auto-generate slug before validation if not explicitly provided
-streamSchema.pre("validate", function (next) {
+streamSchema.pre("validate", function () {
   if (!this.slug && this.name) {
     this.slug = this.name
       .toLowerCase()
@@ -108,7 +108,6 @@ streamSchema.pre("validate", function (next) {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
   }
-  next();
 });
 
 const Stream = mongoose.models.Stream || mongoose.model("Stream", streamSchema);

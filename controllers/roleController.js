@@ -1,5 +1,6 @@
 const { Role } = require("../models");
 const PERMISSIONS = require("../permissions");
+const { isSuperAdminUser } = require("../middlewares/authMiddleware");
 
 // ==========================================
 // 1. GET ALL SYSTEM PERMISSIONS
@@ -187,6 +188,15 @@ exports.updateRole = async (req, res) => {
       });
     }
 
+    // Protect Super Admin master role from non-superAdmin users
+    const isSuperAdmin = isSuperAdminUser(req.user, req.userRole);
+    if (role.isSuperAdmin && !isSuperAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: Super Admin master role can only be modified by a Super Administrator.",
+      });
+    }
+
     if (name) role.name = name.trim();
     if (description !== undefined) role.description = description.trim();
     if (permissions !== undefined && Array.isArray(permissions)) {
@@ -231,6 +241,15 @@ exports.deleteRole = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Role not found",
+      });
+    }
+
+    // Protect Super Admin master role from non-superAdmin users
+    const isSuperAdmin = isSuperAdminUser(req.user, req.userRole);
+    if (role.isSuperAdmin && !isSuperAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: Super Admin master role can only be modified by a Super Administrator.",
       });
     }
 
@@ -285,6 +304,15 @@ exports.hardDeleteRole = async (req, res) => {
       });
     }
 
+    // Protect Super Admin master role from non-superAdmin users
+    const isSuperAdmin = isSuperAdminUser(req.user, req.userRole);
+    if (role.isSuperAdmin && !isSuperAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: Super Admin master role can only be modified by a Super Administrator.",
+      });
+    }
+
     if (role.isSuperAdmin) {
       return res.status(400).json({
         success: false,
@@ -321,6 +349,15 @@ exports.restoreRole = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Role not found",
+      });
+    }
+
+    // Protect Super Admin master role from non-superAdmin users
+    const isSuperAdmin = isSuperAdminUser(req.user, req.userRole);
+    if (role.isSuperAdmin && !isSuperAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: Super Admin master role can only be modified by a Super Administrator.",
       });
     }
 
